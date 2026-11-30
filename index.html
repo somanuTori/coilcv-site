@@ -55,6 +55,13 @@
   <p class="kicker">Abstract</p>
   <h2>Where is the wire, and where should it be?</h2>
   <p class="lead">In a coil winding machine the guide nozzle moves along the bobbin while the spindle turns, laying one turn per revolution. When the wire stops following the guide, the turns pile up or leave gaps, and the coil is scrap. This work builds a camera-based system that measures that <b>wire displacement</b> directly.</p>
+  <div class="x-card" id="x-why">
+    <div class="x-head"><p class="x-title">Why the wire position matters: the slot in cross-section</p>
+      <div class="x-btns"><button data-mode="ok" aria-pressed="true">Orderly winding</button><button data-mode="defect" aria-pressed="false">Wire stall at 0.86 of the slot</button></div></div>
+    <svg viewBox="0 0 640 300" role="img" aria-label="Cross-section of the coil slot: turns are laid layer by layer; a wire stall leaves a gap and the next layer falls into it"></svg>
+    <p class="x-live"></p>
+    <p class="x-note">In orderly (orthocyclic) winding each turn lies in the groove between two turns of the layer below. This gives the highest fill of the slot and a predictable coil. If the wire stops following the guide for a moment, a groove stays empty: a <b>gap</b> G between neighbouring turns. The next layer falls into it (a <b>crossover</b>), and the error is copied upwards. The layer also ends with fewer turns, as measured in the lab recordings (3.6–14 % below the program). Schematic, three layers of ten turns.</p>
+  </div>
   <p>The system has two measurement channels:</p>
   <ul>
     <li><b>Wire tracker</b> (front view). It runs on ordinary phone video. It measures the wire position with sub-pixel precision, the lag behind the nozzle, and the layers, and flags displacement events. It also recovers the spindle speed and the winding pitch from the video.</li>
@@ -80,27 +87,17 @@
 <section id="method">
   <p class="kicker">Method</p>
   <h2>Two channels, eight measurement levels</h2>
-  <div class="channels">
-    <div class="channel a">
-      <h3>A · Wire tracker <span class="tag">front view</span></h3>
-      <ul>
-        <li>remove the static scene with a temporal median</li>
-        <li>find the wire in every image row with sub-pixel precision</li>
-        <li>fit a robust line: wire position and tilt</li>
-        <li>find the nozzle by its brass colour, compute the lag</li>
-        <li>split into layers, flag events, classify them</li>
-      </ul>
+  <p>Both channels watch the same machine from two directions. Step through them side by side:</p>
+  <div class="x-card" id="x-channels">
+    <div class="x-head">
+      <div class="x-btns steps"><button data-step="0">1 image</button><button data-step="1">2 clean</button><button data-step="2">3 points</button><button data-step="3">4 geometry</button><button data-step="4">5 decision</button></div>
+      <div class="x-btns"><button data-play>❚❚ pause</button></div>
     </div>
-    <div class="channel b">
-      <h3>B · Gap method <span class="tag">profile view</span></h3>
-      <ul>
-        <li>slice-grey equalisation, median filter, Otsu, Canny (10)–(20)</li>
-        <li>top contour of the turns (23)</li>
-        <li>extrema and false endpoints (25)–(32)</li>
-        <li>turn centres from perpendicular bisectors (33)–(43)</li>
-        <li>gap G<sub>i</sub> = k·s<sub>i</sub> − d<sub>D</sub>, defect statistics (44)–(75)</li>
-      </ul>
+    <div class="x-pair">
+      <div class="x-a"><p class="x-ch a">A · Wire tracker <span class="tag">front view</span></p><svg viewBox="0 0 420 330" role="img" aria-label="Channel A: front view of the free wire span, wire guide and lag"></svg><p class="x-cap"></p></div>
+      <div class="x-b"><p class="x-ch b">B · Gap method <span class="tag">profile view</span></p><svg viewBox="0 0 420 330" role="img" aria-label="Channel B: profile silhouette of the turns, contour, centres and gaps"></svg><p class="x-cap"></p></div>
     </div>
+    <p class="x-note">Schematic. A measures <b>where the wire is</b> relative to the guide (displacement, in every frame of an ordinary front video). B measures <b>the gap between laid turns</b>, the consequence, but only in a profile view with ≥ 10 px per wire.</p>
   </div>
   <figure>
     <img src="assets/img/fig2_program_levels_en.png" alt="Pipeline split by measurement level for both channels" loading="lazy">
@@ -116,6 +113,14 @@
   <p class="kicker">Validation on synthetic data</p>
   <h2>How many pixels per wire are enough?</h2>
   <p>The real recordings have no independent ground truth. So the simulator renders winding videos and profile silhouettes in which every wire position and gap is known. It sweeps the pixel scale, blur and glare, and runs the same code on them.</p>
+  <div class="x-card" id="x-px">
+    <div class="x-head"><p class="x-title">The same 10 turns with a 0.06 mm gap (red box), as the camera would see them</p></div>
+    <label class="x-slider">pixels per wire <input type="range" min="0" max="6" step="1" value="0"></label>
+    <canvas width="944" height="160" aria-label="Profile of ten turns rendered at the chosen pixels per wire"></canvas>
+    <div class="x-read"></div>
+    <p class="x-verdict"></p>
+    <p class="x-note">The picture is a schematic profile averaged into pixels. The numbers are coilcv's measurements on synthetic profiles with known gaps (<code>profile_sweep</code>, 8 runs per point) and synthetic videos (<code>tracker_sweep</code>).</p>
+  </div>
   <div class="two">
     <figure>
       <img src="assets/img/tracker_sweep.png" alt="Tracker error vs pixels per wire" loading="lazy">
@@ -162,6 +167,11 @@
     <li><b>Model.</b> Only the n models fit the budget. YOLO11n and YOLO26n were trained for 30 epochs (6–7 min on a laptop) and exported to NCNN.</li>
     <li><b>Same defect rule as the tracker</b>, but causal: |lag deviation| &gt; 0.5 mm for ≥ 0.3 s, checked only while the nozzle moves steadily. On a defect the speed factor ramps to 0.5 for the spindle and the traverse together, so the winding pitch stays the same.</li>
   </ul>
+  <div class="x-card" id="x-loop">
+    <div class="x-head"><p class="x-title">The loop on the machine, replaying the real run on the module (T02, never seen in training)</p></div>
+    <svg viewBox="0 0 900 340" role="img" aria-label="Closed loop camera, Raspberry Pi, motor control and winder, with the lag deviation and speed factor over time"></svg>
+    <p class="x-note">Dots: Δλ measured by YOLO11n on the Raspberry Pi in real time (red = DEFECT). Line: the speed factor the Pi sends for the spindle and the traverse. Shaded: the event found offline by the coilcv tracker. Data: <code>data/edge.json</code>.</p>
+  </div>
   <div class="table-wrap">
     <table>
       <thead><tr><th>variant (test video T02)</th><th>wire found</th><th>vs tracker, mm</th><th>defect</th><th>false events</th><th>fps on CM4</th></tr></thead>
@@ -246,6 +256,7 @@
 </footer>
 </main>
 
+<script type="module" src="assets/js/explain.js"></script>
 <script>
   // click any figure to open it full size
   document.querySelectorAll('figure img').forEach(function (img) {
