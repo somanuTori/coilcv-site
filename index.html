@@ -60,7 +60,7 @@
       <div class="x-btns"><button data-mode="ok" aria-pressed="true">Orderly winding</button><button data-mode="defect" aria-pressed="false">Wire stall at 0.86 of the slot</button></div></div>
     <svg viewBox="0 0 640 300" role="img" aria-label="Cross-section of the coil slot: turns are laid layer by layer; a wire stall leaves a gap and the next layer falls into it"></svg>
     <p class="x-live"></p>
-    <p class="x-note">In orderly (orthocyclic) winding each turn lies in the groove between two turns of the layer below. This gives the highest fill of the slot and a predictable coil. If the wire stops following the guide for a moment, a groove stays empty: a <b>gap</b> G between neighbouring turns. The next layer falls into it (a <b>crossover</b>), and the error is copied upwards. The layer also ends with fewer turns, as measured in the lab recordings (3.6–14 % below the program). Schematic, three layers of ten turns.</p>
+    <p class="x-note">In orderly (orthocyclic) winding each turn lies in the groove between two turns of the layer below. This gives the highest fill of the slot and a predictable coil. If the wire stops following the guide for a moment, a groove stays empty: a <b>gap</b> G between neighbouring turns. The next layer falls into it (a <b>crossover</b>), and the error is copied upwards. Schematic, three layers of ten turns.</p>
   </div>
   <p>The system has two measurement channels:</p>
   <ul>
@@ -101,7 +101,7 @@
   </div>
   <figure>
     <img src="assets/img/fig2_program_levels_en.png" alt="Pipeline split by measurement level for both channels" loading="lazy">
-    <figcaption><b>Fig. 2.</b> What is measured at each level (pixel, row, frame, time series, process, system, across videos), in which unit and by which function. All thresholds are set in millimetres and converted with k, so results do not depend on resolution.</figcaption>
+    <figcaption><b>Fig. 2.</b> What is measured at each level (pixel, row, frame, time series, process, system, across videos), in which unit and by which function. All thresholds are set in millimetres and converted with k, so results do not depend on resolution. They were chosen, not tuned: the systematic defect is found in all three recordings for a lag threshold of 0.2–1.5 mm, and 0.5 mm is the lowest value without extra events (<a href="https://github.com/somanuTori/coilcv/blob/master/results/sensitivity/summary.md">sensitivity check</a>).</figcaption>
   </figure>
   <figure>
     <img src="assets/img/fig3_real_walkthrough_en.png" alt="Each stage of the tracker on a real recording" loading="lazy">
@@ -138,15 +138,16 @@
   <h2>Three recordings, one systematic defect</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>recording</th><th>k, mm/px</th><th>px / wire</th><th>frames / rev</th><th>tracked</th><th>rpm video / program</th><th>turns/layer video / program</th><th>defects</th></tr></thead>
+      <thead><tr><th>recording</th><th>k, mm/px</th><th>px / wire</th><th>frames / rev</th><th>tracked</th><th>rpm video / program</th><th>turns/layer video / program <sup>b</sup></th><th>defects</th></tr></thead>
       <tbody>
         <tr><td>T02 · 300 rpm, nozzle crop</td><td class="num">0.098</td><td class="num">2.0</td><td class="num">12</td><td class="num">100 %</td><td class="num">300 / 300</td><td class="num">53.5 / 55.5</td><td class="num">1</td></tr>
         <tr><td>T06 · 150 rpm, 75°, daylight</td><td class="num">0.114</td><td class="num">1.8</td><td class="num">24</td><td class="num">100 %</td><td class="num">150 / 150</td><td class="num">52.7 / 55.5</td><td class="num">2</td></tr>
-        <tr><td>T07 · 150 rpm, 75°, lamps</td><td class="num">0.116</td><td class="num">1.7</td><td class="num">24</td><td class="num">100 %</td><td class="num">139 / 150</td><td class="num">47.5 / 55.5</td><td class="num">1</td></tr>
+        <tr><td>T07 · 150 rpm, 75°, lamps</td><td class="num">0.116</td><td class="num">1.7</td><td class="num">24</td><td class="num">100 %</td><td class="num">139 / 150 <sup>a</sup></td><td class="num">47.5 / 55.5</td><td class="num">1</td></tr>
       </tbody>
     </table>
   </div>
-  <p>The same displacement defect appears <b>in all three recordings</b> at the same place: winding layer 2, 0.86 of the slot width, about 1.5 mm from the right flange. The wire stops following the nozzle for 3–4 s while the lag grows to about 1.6–2.0 mm. Different speeds and lighting give the same result, so the cause is in the winding process, not in the camera. The measured turns per layer are 3.6–14 % below the program, so the winding is not fully tight.</p>
+  <p>The same displacement defect appears <b>in all three recordings</b> at the same place: winding layer 2, 0.86 of the slot width, about 1.5 mm from the right flange. The wire stops following the nozzle for 3–4 s while the lag grows to about 1.6–2.0 mm. Different speeds and lighting give the same result, so the cause is in the winding process, not in the camera.</p>
+  <p class="caption"><sup>a</sup> Median of two layers: 150 rpm in the second, 128 rpm in the first. The 128 rpm peak is a guide oscillation, not the spindle: the nozzle oscillates at the same frequency, which coil run-out cannot cause. <sup>b</sup> Both layers together. A count that does not depend on the pixel scale (time across the layer × spindle speed) puts the shortfall in the layers wound right to left: there the guide moves 7–10 % faster, the pitch is 0.21–0.22 mm and the layer holds 48–54 turns. Left to right: 54–56 turns at 0.20 mm, as programmed. Details: <a href="https://github.com/somanuTori/coilcv/blob/master/results/experiments/DATA_GUIDE.md#main-findings">data guide</a>.</p>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-img="assets/img/wire_track_T02_15cm_003.png">T02</button>
     <button role="tab" aria-selected="false" data-img="assets/img/wire_track_T06_15cm_001.png">T06</button>
@@ -163,10 +164,28 @@
   <h2>From a recording to a reaction: YOLO on a Raspberry Pi</h2>
   <p>The tracker analyses a video after the winding. To change the speed <b>during</b> winding, the detector has to run on the board that already drives the motors: a <b>Raspberry Pi Compute Module 4</b> (4 GB, 4 × Cortex-A72, 32-bit OS). Budget: ≤ 1 GB of RAM, 3 of 4 cores (one stays with the motors), ≥ 10 fps, so that a 1–4 s event gets at least 10 measurements.</p>
   <ul>
-    <li><b>Labels for free.</b> 1924 ROI images labelled automatically: the wire box from the tracker's contact point, the nozzle box from its brass colour. Training uses T06, 75 % of T07 and synthetic videos. <b>T02 is never seen in training</b> and is the test.</li>
+    <li><b>Labels for free.</b> 1924 ROI images, none labelled by hand: the wire box from the tracker's contact point, the nozzle box from its brass colour (details below).</li>
     <li><b>Model.</b> Only the n models fit the budget. YOLO11n and YOLO26n were trained for 30 epochs (6–7 min on a laptop) and exported to NCNN.</li>
     <li><b>Same defect rule as the tracker</b>, but causal: |lag deviation| &gt; 0.5 mm for ≥ 0.3 s, checked only while the nozzle moves steadily. On a defect the speed factor ramps to 0.5 for the spindle and the traverse together, so the winding pitch stays the same.</li>
   </ul>
+  <h3>The dataset</h3>
+  <figure>
+    <img src="assets/img/yolo_dataset.jpg" alt="Dataset examples: lab crops with wire and nozzle boxes, synthetic crops with the stall marked DEFECT" loading="lazy">
+    <figcaption><b>Training images.</b> Photos: crops of the three lab recordings at native resolution. Rendered: synthetic videos with known ground truth (DEFECT = inside a simulated stall). Red: wire box, 16 px around the contact point measured by the coilcv tracker. Cyan: nozzle box, the extent of the brass colour below the wire band.</figcaption>
+  </figure>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>source</th><th>train</th><th>val</th><th>test</th><th>how</th></tr></thead>
+      <tbody>
+        <tr><td>T06 (daylight)</td><td class="num">556</td><td class="num">–</td><td class="num">–</td><td>whole recording</td></tr>
+        <tr><td>T07 (lamps)</td><td class="num">276</td><td class="num">92</td><td class="num">–</td><td>split in time: first 75 % / last 25 %</td></tr>
+        <tr><td>T02 (ceiling lamp, 300 rpm)</td><td class="num">–</td><td class="num">–</td><td class="num">240</td><td><b>never seen in training</b></td></tr>
+        <tr><td>synthetic, k = 0.05–0.115 mm/px</td><td class="num">456</td><td class="num">152</td><td class="num">152</td><td>one video per split and scale, with a stall</td></tr>
+        <tr><td><b>total 1924</b></td><td class="num"><b>1288</b></td><td class="num"><b>244</b></td><td class="num"><b>392</b></td><td>every 10th frame, crop ≤ 320 px at native resolution</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="caption">Why T07 is in training: the first model, trained on T06 only, found the wire in 20 % (YOLO26n) and 72 % (YOLO11n) of the T02 frames. The recordings differ in light, colour and scale. Adding part of T07 and stronger colour augmentation fixed it. Training: 320 px, 30 epochs, flips, no mosaic (it breaks the wire-to-nozzle geometry). How the dataset is built and how to rebuild it: <a href="https://github.com/somanuTori/coilcv/blob/master/results/experiments/DATA_GUIDE.md#yolo-dataset-thesis-section-46">data guide</a>.</p>
   <div class="x-card" id="x-loop">
     <div class="x-head"><p class="x-title">The loop on the machine, replaying the real run on the module (T02, never seen in training)</p></div>
     <svg viewBox="0 0 900 340" role="img" aria-label="Closed loop camera, Raspberry Pi, motor control and winder, with the lag deviation and speed factor over time"></svg>
@@ -237,6 +256,7 @@
     <li><b>Keep ≥ 3 frames per revolution.</b> At 60 fps that allows up to 1200 rpm.</li>
     <li><b>Close the loop on the machine.</b> Connect a camera to the Raspberry Pi, run the YOLO11n detector at 224 px and pass its speed factor to the motor control.</li>
     <li><b>Investigate the process at 0.86 of the slot in layer 2.</b> Start with the layer-start settings (looseEndRots, dwell at the flange).</li>
+    <li><b>Check the guide motion right to left.</b> In that direction it moves 7–10 % faster per revolution, so those layers hold fewer turns than programmed.</li>
   </ol>
 </section>
 
@@ -252,7 +272,7 @@
 </section>
 
 <footer>
-  Code and data: <a href="https://github.com/somanuTori/coilcv">github.com/somanuTori/coilcv</a>. Figures are generated from the repository by <code>scripts/make_diagrams.py</code>. Visual style inspired by academic project pages and hand-drawn isometric figures.
+  Code and data: <a href="https://github.com/somanuTori/coilcv">github.com/somanuTori/coilcv</a>. Figures and data are generated from the repository (<code>scripts/make_diagrams.py</code>, <code>scripts/export_web_data.py</code>). Visual style inspired by academic project pages and hand-drawn isometric figures.
 </footer>
 </main>
 
