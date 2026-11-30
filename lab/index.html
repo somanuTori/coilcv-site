@@ -17,14 +17,13 @@
   <a href="#lab">lab</a>
   <a href="#design">design it</a>
   <a href="#pipeline">pipeline</a>
-  <a href="#quiz-sec">check yourself</a>
   <a href="https://github.com/somanuTori/coilcv">code</a>
 </nav>
 
 <header class="lab-head wrap-wide">
   <p class="kicker">Interactive setup planner</p>
   <h1>Coil Winder Lab</h1>
-  <p class="sub">Wind a coil, break it, move the camera. The Lab tells you, with coilcv's own formulas (eq. 48–67) and measured limits, whether that setup could see the problem.</p>
+  <p class="sub">Wind a coil, make the wire stall, move the camera. The Lab tells you, with coilcv's own formulas (eq. 48–67) and measured limits, whether that setup could see the displacement, and replays the real recording with the YOLO detector that ran on the machine's Raspberry Pi.</p>
 </header>
 
 <main id="lab" class="lab wrap-wide">
@@ -35,7 +34,7 @@
   </aside>
 
   <section class="stage">
-    <div class="fig-tag"><span id="fig-title">Fig. 02 · Lab phone setup (real)</span><span class="nts">not to scale</span></div>
+    <div class="fig-tag"><span id="fig-title">Fig. 01 · Lab setup (real)</span><span class="nts">not to scale</span></div>
     <svg id="scene" viewBox="0 0 900 560" role="img" aria-label="Isometric drawing of the coil winding machine">
       <defs>
         <filter id="wobble" x="-5%" y="-5%" width="110%" height="110%">
@@ -47,7 +46,7 @@
       <g id="labels"></g>
     </svg>
     <div class="live" id="live"></div>
-    <p class="replay-note" id="replay-note" hidden>Replaying <b>T02_15cm_003</b>: the wire and guide positions, lag deviation and anomaly flags are coilcv's measurements on the real 4K video (20 fps, from <code>track_simplified</code>). Watch layer 2 between 31 and 33 s: the wire stalls at 0.85 of the slot while the guide moves on (lag deviation down to −1.4 mm).</p>
+    <p class="replay-note" id="replay-note" hidden>Replaying <b>T02_15cm_003</b>: the wire and guide positions, lag deviation and anomaly flags are coilcv's measurements on the real 4K video (20 fps, from <code>track_simplified</code>). Watch layer 2 between 31 and 33 s: the wire stalls at 0.85 of the slot while the guide moves on (lag deviation down to −1.4 mm). The dots in the strip chart are the YOLO11n detector running on the Raspberry Pi on the same video: DEFECT at 31.8 s, 0.5 s after the onset, then the speed factor drops to 0.5.</p>
     <div class="camsees">
       <p class="panel-title">Camera sees <span class="muted">(around the wire contact point; each pixel averages k × k mm of a schematic scene)</span></p>
       <div class="cam-row">
@@ -61,17 +60,11 @@
         <button id="b-wind" class="primary">❚❚ Pause</button>
         <button id="b-restart">↺ Restart</button>
         <button id="b-stall">Inject stall</button>
-        <button id="b-gap">Open gap</button>
         <button id="b-view">View: front</button>
-        <button id="b-light">Light: ceiling</button>
-        <button id="b-plate" aria-pressed="false">Background plate</button>
-        <button id="b-see" aria-pressed="false">See-through</button>
-        <button id="b-labels" aria-pressed="true">Labels</button>
-        <button id="b-save">Save figure (PNG)</button>
       </div>
     </div>
     <div class="strip">
-      <p class="panel-title">Wire lag deviation, last 10 s <span class="muted">(what the tracker measures; tolerance ±0.5 mm)</span></p>
+      <p class="panel-title">Wire lag deviation, last 10 s <span class="muted">(line: what the tracker measures; tolerance ±0.5 mm; in the replay, dots: YOLO on the Pi)</span></p>
       <svg id="strip" viewBox="0 0 600 110" preserveAspectRatio="none"></svg>
     </div>
   </section>
@@ -92,8 +85,6 @@
     <label>distance <span id="v-dist" class="val"></span><input id="c-dist" type="range" min="30" max="500" step="1"></label>
     <label>wire d <span id="v-wire" class="val"></span><input id="c-wire" type="range" min="0.05" max="0.5" step="0.01"></label>
     <label>spindle <span id="v-rpm" class="val"></span><input id="c-rpm" type="range" min="30" max="1200" step="10"></label>
-    <label>animation speed <span id="v-speed" class="val"></span><input id="c-speed" type="range" min="0.1" max="3" step="0.1"></label>
-    <label>hand-drawn wobble <span id="v-wob" class="val"></span><input id="c-wob" type="range" min="0" max="6" step="0.5"></label>
   </div>
   <p class="note" id="cam-note"></p>
 </section>
@@ -106,14 +97,9 @@
   </div>
 </section>
 
-<section id="quiz-sec" class="design wrap-wide">
-  <p class="panel-title">Check yourself</p>
-  <ol id="quiz" class="quiz"></ol>
-</section>
-
 <footer class="wrap-wide">
   <span id="selftest"></span>
-  Numbers: <code>system_params.py</code> eq. (48)–(67) and the camera model, ported to <code>lab/model.js</code>; tracker and gap-method limits from coilcv's synthetic sweeps.
+  Numbers: <code>system_params.py</code> eq. (48)–(67) and the camera model, ported to <code>lab/model.js</code>; tracker and gap-method limits from coilcv's synthetic sweeps; YOLO from <code>results/edge/</code> (thesis 4.6).
   Data from <a id="data-src" href="https://github.com/somanuTori/coilcv">coilcv</a>.
   The drawing is schematic: real slot and wire pitch, exaggerated layer thickness, compressed camera distance.
 </footer>

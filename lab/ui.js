@@ -1,4 +1,4 @@
-// ui.js: scenarios, workshop buttons, design-it controls, stats panel, labels, strip chart, self-test.
+// ui.js: scenarios, workshop buttons, design-it controls, stats panel, labels, strip chart, YOLO-on-Pi overlay, self-test.
 import { View } from "./iso.js";
 import { build, C } from "./machine.js";
 import { Winder, planSetup, distanceForK, trackerError, gapMethod, evaluate } from "./model.js";
@@ -8,14 +8,22 @@ import { Replay } from "./replay.js";
 const $ = (id) => document.getElementById(id);
 const load = (f) => fetch(`../data/${f}.json`).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
 
-const [cams, targets, trSweep, prSweep, meta, pipeline, experiments, replayData] = await Promise.all(
-  ["camera_presets", "targets", "tracker_sweep", "profile_sweep", "meta", "pipeline", "experiments", "replay_T02"].map(load));
+const [cams, targets, trSweep, prSweep, meta, pipeline, experiments, replayData, edge] = await Promise.all(
+  ["camera_presets", "targets", "tracker_sweep", "profile_sweep", "meta", "pipeline", "experiments", "replay_T02", "edge"].map(load));
+// YOLO11n on the Raspberry Pi CM4 (thesis 4.6): the variant used on the module and its real-time run on T02
+const yolo = edge.variants.find((v) => v.variant === edge.chosen);
+const piRun = edge.runtime;
+const piAt = (t) => {             // Pi state at replay time t (last processed frame at or before t)
+  let i = -1;
+  while (i + 1 < piRun.t.length && piRun.t[i + 1] <= t) i++;
+  return i < 0 ? null : { dev: piRun.dev_mm[i], status: piRun.status[i], speed: piRun.speed_factor[i] };
+};
 
 // ---------------- state ----------------
 const S = {
   cam_id: "iphone15", mode_i: 0, lens_i: 0, distance_mm: 150, d_wire_mm: 0.2, rpm: 300,
   view: "front", light: "ceiling", plate: false, seeThrough: false, labels: true,
-  running: true, speed: 1, wobble: 2.5, scenario: 1, auto: [],
+  running: true, speed: 1, wobble: 2.5, scenario: 0, auto: [],
 };
 const view = new View({ yaw: -0.62, elev: 0.52, scale: 9.5, cx: 450, cy: 285 });
 const winder = new Winder({ rpm: S.rpm, d_wire_mm: S.d_wire_mm });
@@ -31,24 +39,18 @@ function recommendedDistance(camId, mi, li) {
 
 // ---------------- scenarios ----------------
 const SCEN = [
-  { n: "01", name: "Ideal winding", fig: "Ideal winding, recommended camera",
-    set: () => ({ cam_id: "pi_hq", mode_i: 0, lens_i: 1, distance_mm: recommendedDistance("pi_hq", 0, 1), view: "profile", light: "side", plate: true }),
-    proc: { pitch_extra: 0 }, auto: [] },
-  { n: "02", name: "Lab phone setup (real)", fig: "Lab phone setup (real): iPhone 15, 4K 60 fps, 15 cm",
+  { n: "01", name: "Lab setup (real)", fig: "Lab setup (real): iPhone 15, 4K 60 fps, front view at 15 cm, wire 0.2 mm",
     set: () => ({ cam_id: "iphone15", mode_i: 0, lens_i: 0, distance_mm: 150, view: "front", light: "ceiling", plate: false }),
     proc: { pitch_extra: 0 }, auto: [] },
-  { n: "03", name: "Stall at 0.86 (real defect)", fig: "Stall at 0.86 of the slot, layer 2: the defect found in all three recordings",
+  { n: "02", name: "Stall at 0.86 (real defect)", fig: "Stall at 0.86 of the slot, layer 2: the defect found in all three recordings",
     set: () => ({ cam_id: "iphone15", mode_i: 0, lens_i: 0, distance_mm: 150, view: "front", light: "ceiling", plate: false }),
     proc: { pitch_extra: 0 }, auto: [{ layer: 1, pos: 0.86, what: "stall", dur: 2.0 }] },
-  { n: "04", name: "Loose winding", fig: "Loose winding: pitch 8 % above the wire diameter, fewer turns per layer",
-    set: () => ({ cam_id: "iphone15", mode_i: 0, lens_i: 0, distance_mm: 150, view: "front", light: "ceiling", plate: false }),
-    proc: { pitch_extra: 0.08 }, auto: [] },
-  { n: "05", name: "Recommended setup", fig: "Recommended setup: profile camera at k = 0.02 mm/px, plate, side light",
-    set: () => ({ cam_id: "pi_hq", mode_i: 0, lens_i: 1, distance_mm: recommendedDistance("pi_hq", 0, 1), view: "profile", light: "side", plate: true }),
-    proc: { pitch_extra: 0 }, auto: [{ layer: 0, pos: 0.5, what: "gap", extra: 0.06 }, { layer: 1, pos: 0.86, what: "stall", dur: 2.0 }] },
-  { n: "06", name: "Replay real recording T02", fig: "Real recording T02_15cm_003: positions measured by coilcv, frame by frame",
+  { n: "03", name: "Replay T02 + YOLO on the Pi", fig: "Real recording T02_15cm_003: coilcv track (line) and YOLO11n on the Raspberry Pi (dots)",
     set: () => ({ cam_id: "iphone15", mode_i: 0, lens_i: 1, distance_mm: 150, view: "front", light: "ceiling", plate: false }),
     proc: { pitch_extra: 0 }, auto: [], replay: true },
+  { n: "04", name: "Recommended setup (gaps too)", fig: "Recommended setup: profile camera at k = 0.02 mm/px, background plate, side light",
+    set: () => ({ cam_id: "pi_hq", mode_i: 0, lens_i: 1, distance_mm: recommendedDistance("pi_hq", 0, 1), view: "profile", light: "side", plate: true }),
+    proc: { pitch_extra: 0 }, auto: [{ layer: 0, pos: 0.5, what: "gap", extra: 0.06 }, { layer: 1, pos: 0.86, what: "stall", dur: 2.0 }] },
 ];
 
 function applyScenario(i) {
@@ -58,7 +60,7 @@ function applyScenario(i) {
   S.auto = sc.auto.map((a) => ({ ...a, done: false }));
   winder.p.pitch_extra = sc.proc.pitch_extra;
   sim = sc.replay ? replay : winder;
-  $("b-stall").disabled = $("b-gap").disabled = !!sc.replay;
+  $("b-stall").disabled = !!sc.replay;
   $("replay-note").hidden = !sc.replay;
   $("fig-title").textContent = `Fig. ${sc.n} · ${sc.fig}`;
   syncControls();
@@ -81,12 +83,7 @@ function syncControls() {
   fillSelect($("c-mode"), camOf().modes.map((m) => m.label), S.mode_i);
   fillSelect($("c-lens"), camOf().lenses.map((l) => l.label), S.lens_i);
   $("c-dist").value = S.distance_mm; $("c-wire").value = S.d_wire_mm; $("c-rpm").value = S.rpm;
-  $("c-speed").value = S.speed; $("c-wob").value = S.wobble;
   $("b-view").textContent = `View: ${S.view}`;
-  $("b-light").textContent = `Light: ${S.light}`;
-  $("b-plate").setAttribute("aria-pressed", S.plate);
-  $("b-see").setAttribute("aria-pressed", S.seeThrough);
-  $("b-labels").setAttribute("aria-pressed", S.labels);
   $("b-wind").textContent = S.running ? "❚❚ Pause" : "▶ Wind";
   $("wobble-map").setAttribute("scale", S.wobble);
   updateStats();
@@ -98,18 +95,15 @@ $("c-lens").onchange = (e) => { S.lens_i = +e.target.value; syncControls(); };
 $("c-dist").oninput = (e) => { S.distance_mm = +e.target.value; updateStats(); };
 $("c-wire").oninput = (e) => { S.d_wire_mm = +e.target.value; updateStats(); restart(); };
 $("c-rpm").oninput = (e) => { S.rpm = +e.target.value; winder.p.rpm = S.rpm; updateStats(); };
-$("c-speed").oninput = (e) => { S.speed = +e.target.value; updateStats(); };
-$("c-wob").oninput = (e) => { S.wobble = +e.target.value; $("wobble-map").setAttribute("scale", S.wobble); updateStats(); };
 
 $("b-wind").onclick = () => { if (sim.done) restart(); S.running = !S.running; syncControls(); };
 $("b-restart").onclick = () => { restart(); S.running = true; syncControls(); };
 $("b-stall").onclick = () => { winder.injectStall(1.6); flash("stall"); };
-$("b-gap").onclick = () => { winder.injectGap(0.06); flash("gap"); };
-$("b-view").onclick = () => { S.view = S.view === "front" ? "profile" : "front"; syncControls(); };
-$("b-light").onclick = () => { S.light = S.light === "ceiling" ? "side" : "ceiling"; syncControls(); };
-$("b-plate").onclick = () => { S.plate = !S.plate; syncControls(); };
-$("b-see").onclick = () => { S.seeThrough = !S.seeThrough; syncControls(); };
-$("b-labels").onclick = () => { S.labels = !S.labels; syncControls(); };
+$("b-view").onclick = () => {        // the profile camera comes with its plate and side light (Fig. 1b)
+  S.view = S.view === "front" ? "profile" : "front";
+  Object.assign(S, S.view === "profile" ? { light: "side", plate: true } : { light: "ceiling", plate: false });
+  syncControls();
+};
 
 function restart() {
   winder.reset({ rpm: S.rpm, d_wire_mm: S.d_wire_mm });
@@ -142,6 +136,9 @@ function updateStats() {
   const tr = trackerError(trSweep, p.N_D_px_per_wire);
   const gm = gapMethod(prSweep, p.N_D_px_per_wire);
   const gapOK = S.view === "profile" && p.gap_ok && gm.reliable && p.slot_fits;
+  // the Pi detector: >= 10 measurements of a 1 s event (thesis 4.6); validated only on the front view at ~2 px/wire
+  const yoloFrames = Math.floor(yolo.fps_cm4);
+  const yoloOK = S.view === "front" && yoloFrames >= 10 && p.N_D_px_per_wire >= 1.5 && p.slot_fits;
   const row = (q, v, b = "") => `<tr><td class="q">${q}</td><td class="v">${v}</td><td>${b}</td></tr>`;
   $("stats").innerHTML = [
     row(`pixel scale <b>k</b> (48)<br><small>${p.k_source}</small>`, `${fmt(p.k_mm_per_px)} mm/px`),
@@ -153,14 +150,13 @@ function updateStats() {
     row(`σ<sub>S</sub> (56) · min gap G (60)`, `${fmt(p.sigma_S_mm * 1000, 2)} · ${fmt(p.G_max_min_mm * 1000, 2)} µm`),
     row(`in focus at this distance${p.focus_ok ? "" : "<br><small>closer: extension tube / macro</small>"}`, lens.min_focus_mm ? `≥ ${lens.min_focus_mm} mm` : "–", badge(p.focus_ok, true)),
     `<tr class="verdict"><td class="q"><b>Channel A</b>: wire tracker (front)</td><td class="v">${tr.validated ? `±${fmt(tr.rmse_mm * 1000, 2)} µm` : p.N_D_px_per_wire >= 1.5 ? `~±${fmt(tr.rmse_mm * 1000, 2)} µm*` : "below 1.5 px"}</td><td>${badge(p.tracker_ok && p.slot_fits, !p.tracker_ok && p.N_D_px_per_wire > 1.5)}</td></tr>`,
+    `<tr class="verdict"><td class="q"><b>On the machine</b>: YOLO11n on Raspberry Pi CM4<br><small>${yoloFrames} frames per 1 s event · trained on front view, 1.7–2 px/wire</small></td><td class="v">${fmt(yolo.fps_cm4)} fps</td><td>${badge(yoloOK, S.view === "front")}</td></tr>`,
     `<tr class="verdict"><td class="q"><b>Channel B</b>: gap method (profile, eq. 44–47)</td><td class="v">${gapOK ? `gaps ≥ ${gm.min_gap_mm} mm` : S.view !== "profile" ? "needs profile view" : `${fmt(p.N_D_px_per_wire, 2)} &lt; ${targets.TARGET_PX_PER_WIRE_GAP} px`}</td><td>${badge(gapOK)}</td></tr>`,
   ].join("");
-  $("src").innerHTML = `Rows (48)–(66): thesis equations, same code as <code>system_params.py</code>. Channel A/B: measured on coilcv's synthetic sweeps (tracker RMSE at this px/wire; gap method at grid ${gm.grid_px ?? "–"} px/wire). For gaps with this lens, move to <b>${fmt(p.distance_for_gap_mm)} mm</b>${lens.min_focus_mm && p.distance_for_gap_mm < lens.min_focus_mm ? " (closer than it can focus: needs a macro lens)" : ""}.${p.tracker_ok ? "" : " *Below the synthetic validation range (2 px/wire); the lab recordings at 1.7–2.0 px/wire were still tracked and showed the stall."}`;
+  $("src").innerHTML = `Rows (48)–(66): thesis equations, same code as <code>system_params.py</code>. YOLO: measured on the module, thesis 4.6 (<a href="../index.html#edge">details</a>). Channel A/B: measured on coilcv's synthetic sweeps (tracker RMSE at this px/wire; gap method at grid ${gm.grid_px ?? "–"} px/wire). For gaps with this lens, move to <b>${fmt(p.distance_for_gap_mm)} mm</b>${lens.min_focus_mm && p.distance_for_gap_mm < lens.min_focus_mm ? " (closer than it can focus: needs a macro lens)" : ""}.${p.tracker_ok ? "" : " *Below the synthetic validation range (2 px/wire); the lab recordings at 1.7–2.0 px/wire were still tracked and showed the stall."}`;
   $("v-dist").textContent = `${S.distance_mm} mm`;
   $("v-wire").textContent = `${S.d_wire_mm.toFixed(2)} mm`;
   $("v-rpm").textContent = `${S.rpm} rpm`;
-  $("v-speed").textContent = `${S.speed.toFixed(1)}×`;
-  $("v-wob").textContent = S.wobble;
   $("cam-note").textContent = `${cam.name}: ${cam.sensor}; ${mode.label}, effective pixel ${mode.pixel_um} µm; ${lens.label}. ${lens.note ? lens.note + ". " : ""}Source: ${cam.source}.`;
 }
 
@@ -198,7 +194,19 @@ function stripSvg() {
     `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#ccc"/>` +
     `<text x="6" y="${Y(0.5) - 4}" font-size="10" font-family="IBM Plex Mono" fill="${C.green}">+0.5 mm</text>` +
     `<text x="6" y="${Hh - 6}" font-size="10" font-family="IBM Plex Mono" fill="#999">−2 mm</text>` +
-    `<polyline points="${pts}" fill="none" stroke="${C.purple}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
+    `<polyline points="${pts}" fill="none" stroke="${C.purple}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>` +
+    (sim === replay ? piDots(t0, t1, X, Y) : "");
+}
+
+// the Pi's own measurements of the same recording (YOLO11n, replayed in real time on the module)
+function piDots(t0, t1, X, Y) {
+  let s = "";
+  for (let i = 0; i < piRun.t.length; i++) {
+    const t = piRun.t[i], v = piRun.dev_mm[i];
+    if (t < t0 || t > t1 || v == null) continue;
+    s += `<circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.2" fill="${piRun.status[i] === "DEFECT" ? C.red : C.blue}"/>`;
+  }
+  return s;
 }
 
 // ---------------- main loop ----------------
@@ -260,9 +268,16 @@ function live() {
     defect ? `<span class="ev bad">DISPLACEMENT DEFECT${seen ? (edge ? " · tracker sees it (below validated 2 px, as in the lab recordings)" : " · tracker sees it") : " · too few px per wire to see it"}</span>`
       : lastEvent ? `<span class="ev bad" style="opacity:.55">last defect: layer ${lastEvent.layer}, pos ${lastEvent.pos.toFixed(2)}</span>`
         : `<span class="ev ok">wire follows the guide</span>`,
-    w === replay ? `<span class="ev" style="background:${C.blue}">real data</span>` : "",
+    w === replay ? piLive(w.t) : defect ? `<span class="ev" style="background:${C.blue}">Pi would slow the winding to ×0.5</span>` : "",
     w.done ? `<b>finished</b> · press Restart` : "",
   ].join(" &nbsp; ");
+}
+
+function piLive(t) {
+  const q = piAt(t);
+  if (!q) return `<span class="ev" style="background:${C.blue}">real data</span>`;
+  const bad = q.status === "DEFECT";
+  return `<span class="ev" style="background:${bad ? C.red : C.blue}">Pi (YOLO11n): ${q.status}${q.dev != null ? ` ${q.dev >= 0 ? "+" : ""}${q.dev.toFixed(2)} mm` : ""} · speed ×${q.speed.toFixed(2)}</span>`;
 }
 
 // ---------------- camera sees ----------------
@@ -308,61 +323,6 @@ function pipelineLive() {
     `<p class="fns">${b.functions.map((f) => `<a href="${f.url}" target="_blank" rel="noopener"><code>${f.name}</code></a>`).join(" ")}</p>`;
 }
 
-// ---------------- check yourself ----------------
-const QUIZ = [
-  { q: "The lab phone setup gives about 1.7–2 px per 0.2 mm wire. What can it measure?",
-    a: ["Gaps between turns with the gap method", "The wire position and stalls (Channel A)", "Nothing useful"], ok: 1,
-    why: "The tracker needs about 2 px per wire and found the stall at 0.86 in all three recordings. The gap method needs ≥ 10 px per wire." },
-  { q: "You want to measure gaps between turns. What changes most?",
-    a: ["Faster spindle", "Profile view at k ≈ 0.02 mm/px, plate behind, side light", "Ceiling light only"], ok: 1,
-    why: "Eq. (52): N_D = d_D / k ≥ 10 → k ≤ 0.02 mm/px for a 0.2 mm wire, seen against a matte plate (try scenario 05)." },
-  { q: "60 fps camera, spindle at 1200 rpm. Frames per revolution (eq. 62)?",
-    a: ["3", "12", "0.05"], ok: 0,
-    why: "60 × 60 / 1200 = 3: exactly the minimum of eq. (66). Any faster and one revolution is under-sampled." },
-  { q: "The same defect appears at 0.86 of the slot in three recordings. Its likely cause is…",
-    a: ["The camera", "The winding process (systematic)", "Random noise"], ok: 1,
-    why: "A defect at the same place in ≥ 2 runs is classed as systematic: it comes from the machine or process, not from the camera." },
-];
-function renderQuiz() {
-  $("quiz").innerHTML = QUIZ.map((x, i) => `<li><p>${x.q}</p><div class="opts">${x.a.map((t, j) =>
-    `<button data-q="${i}" data-a="${j}">${t}</button>`).join("")}</div><p class="why" id="why-${i}" hidden></p></li>`).join("");
-  $("quiz").querySelectorAll("button").forEach((b) => (b.onclick = () => {
-    const x = QUIZ[+b.dataset.q], right = +b.dataset.a === x.ok;
-    b.parentElement.querySelectorAll("button").forEach((o) => (o.className = +o.dataset.a === x.ok ? "right" : o === b ? "wrong" : ""));
-    const why = $(`why-${b.dataset.q}`);
-    why.hidden = false;
-    why.innerHTML = `<b>${right ? "Right." : "Not quite."}</b> ${x.why}`;
-  }));
-}
-
-// ---------------- save the figure (PNG, 3x) ----------------
-async function figurePNG(scale = 3) {
-  // the scene plus a title band on top and a source line at the bottom, so nothing overlaps
-  const t = $("fig-title").textContent.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const mono = "IBM Plex Mono, Menlo, monospace";
-  const H = 560 + 36 + 26;
-  const src = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${H}" viewBox="0 0 900 ${H}">` +
-    `<rect width="900" height="${H}" fill="#f5f1e8"/>` +
-    `<text x="14" y="24" font-family="${mono}" font-size="13" font-weight="600" fill="#22201c">${t}</text>` +
-    `<svg x="0" y="36" width="900" height="560" viewBox="0 0 900 560" overflow="hidden">${$("scene").innerHTML}</svg>` +
-    `<text x="886" y="${H - 9}" text-anchor="end" font-family="${mono}" font-size="10" fill="#6b665c">coilcv Coil Winder Lab · schematic, not to scale</text></svg>`;
-  const svg = { outer: src };
-  const url = URL.createObjectURL(new Blob([svg.outer], { type: "image/svg+xml" }));
-  const img = new Image();
-  await new Promise((r, e) => { img.onload = r; img.onerror = e; img.src = url; });
-  const c = document.createElement("canvas");
-  c.width = 900 * scale; c.height = H * scale;
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  URL.revokeObjectURL(url);
-  return c.toDataURL("image/png");
-}
-$("b-save").onclick = async () => {
-  const a = document.createElement("a");
-  a.href = await figurePNG();
-  a.download = `coilcv_lab_${SCEN[S.scenario].n}.png`;
-  a.click();
-};
-
 // ---------------- self-test (?selftest): JS port vs Python ----------------
 async function selftest() {
   const par = await load("parity");
@@ -386,8 +346,7 @@ $("data-src").textContent = `coilcv @${(meta.coilcv_tag || meta.coilcv_commit ||
 if (meta.coilcv_commit) $("data-src").href = `${meta.repo}/tree/${meta.coilcv_commit}`;
 renderScenarioList();
 renderPipeline();
-renderQuiz();
-applyScenario(1);
+applyScenario(0);
 if (new URLSearchParams(location.search).has("selftest")) selftest();
 requestAnimationFrame(frame);
-window.__lab = { winder, replay, S, view, figurePNG, draw, get sim() { return sim; } };   // for debugging in the console
+window.__lab = { winder, replay, S, view, draw, get sim() { return sim; } };   // for debugging in the console

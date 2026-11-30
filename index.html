@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>coilcv · Wire Displacement Control in Coil Winding</title>
-  <meta name="description" content="Computer vision system for wire displacement control in the coil winding process: a wire tracker, the thesis gap method, synthetic validation and an interactive setup planner.">
+  <meta name="description" content="Computer vision system for wire displacement control in the coil winding process: a wire tracker, the thesis gap method, synthetic validation, a YOLO detector on a Raspberry Pi and an interactive setup planner.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -18,6 +18,7 @@
   <a href="#method">method</a>
   <a href="#validation">validation</a>
   <a href="#results">results</a>
+  <a href="#edge">on the machine</a>
   <a href="#planner">setup planner</a>
   <a href="#recommendations">what to change</a>
 </nav>
@@ -44,7 +45,7 @@
     <div class="stat blue"><div class="num">4 µm</div><div class="lbl">wire position error at only <b>2 px per wire</b> (synthetic ground truth)</div></div>
     <div class="stat red"><div class="num">≥ 10 px</div><div class="lbl">per wire needed to measure <b>gaps</b>; at 8 px the gap method reports false defects</div></div>
     <div class="stat copper"><div class="num">3 / 3</div><div class="lbl">recordings show the same defect: <b>layer 2, 0.86 of the slot</b></div></div>
-    <div class="stat green"><div class="num">± 1 %</div><div class="lbl">spindle speed measured from the <b>video alone</b> (300 / 150 rpm)</div></div>
+    <div class="stat green"><div class="num">0.5 s</div><div class="lbl">from defect onset to <b>slow-down</b>: YOLO11n on the machine's Raspberry Pi, 12 fps</div></div>
   </div>
 </header>
 
@@ -59,6 +60,7 @@
     <li><b>Wire tracker</b> (front view). It runs on ordinary phone video. It measures the wire position with sub-pixel precision, the lag behind the nozzle, and the layers, and flags displacement events. It also recovers the spindle speed and the winding pitch from the video.</li>
     <li><b>Gap method</b> (profile view, following Sun et al., 2023). It measures the gap between neighbouring turns, eq. (10)–(47).</li>
   </ul>
+  <p>To react while the coil is being wound, a compact <b>YOLO11n detector</b> trained on the tracker's own results runs on the machine's Raspberry Pi. It flags the same defect in real time and halves the winding speed.</p>
   <p>A synthetic simulator with known ground truth sets the operating limits of both channels. A setup-assessment tool turns any user's videos into a report on what to change in the camera setup.</p>
 </section>
 
@@ -151,13 +153,54 @@
   </figure>
 </section>
 
+<section id="edge">
+  <p class="kicker">On the machine · thesis section 4.6</p>
+  <h2>From a recording to a reaction: YOLO on a Raspberry Pi</h2>
+  <p>The tracker analyses a video after the winding. To change the speed <b>during</b> winding, the detector has to run on the board that already drives the motors: a <b>Raspberry Pi Compute Module 4</b> (4 GB, 4 × Cortex-A72, 32-bit OS). Budget: ≤ 1 GB of RAM, 3 of 4 cores (one stays with the motors), ≥ 10 fps, so that a 1–4 s event gets at least 10 measurements.</p>
+  <ul>
+    <li><b>Labels for free.</b> 1924 ROI images labelled automatically: the wire box from the tracker's contact point, the nozzle box from its brass colour. Training uses T06, 75 % of T07 and synthetic videos. <b>T02 is never seen in training</b> and is the test.</li>
+    <li><b>Model.</b> Only the n models fit the budget. YOLO11n and YOLO26n were trained for 30 epochs (6–7 min on a laptop) and exported to NCNN.</li>
+    <li><b>Same defect rule as the tracker</b>, but causal: |lag deviation| &gt; 0.5 mm for ≥ 0.3 s, checked only while the nozzle moves steadily. On a defect the speed factor ramps to 0.5 for the spindle and the traverse together, so the winding pitch stays the same.</li>
+  </ul>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>variant (test video T02)</th><th>wire found</th><th>vs tracker, mm</th><th>defect</th><th>false events</th><th>fps on CM4</th></tr></thead>
+      <tbody>
+        <tr><td>coilcv tracker (reference)</td><td class="num">100 %</td><td class="num">–</td><td class="num">31.3–32.9 s</td><td class="num">0</td><td class="num">–</td></tr>
+        <tr><td>YOLO26n, 320, filtered</td><td class="num">58.2 %</td><td class="num">0.048</td><td class="num">29.6–32.9 s</td><td class="num">0</td><td class="num">6.6</td></tr>
+        <tr><td>YOLO11n, 320, no filter</td><td class="num">95.3 %</td><td class="num">0.050</td><td class="num">31.6–32.9 s</td><td class="num bad">1</td><td class="num">6.2</td></tr>
+        <tr><td>YOLO11n, 320, filtered</td><td class="num">89.7 %</td><td class="num">0.049</td><td class="num">31.6–32.9 s</td><td class="num">0</td><td class="num">6.2</td></tr>
+        <tr><td>YOLO11n, 256, filtered</td><td class="num">84.6 %</td><td class="num">0.064</td><td class="num">31.6–32.9 s</td><td class="num">0</td><td class="num">9.4</td></tr>
+        <tr><td><b>YOLO11n, 224, filtered</b> (used)</td><td class="num">88.7 %</td><td class="num">0.064</td><td class="num">31.4–32.9 s</td><td class="num">0</td><td class="num ok"><b>12.1</b></td></tr>
+        <tr><td>YOLO11n, 224, int8</td><td class="num">73.0 %</td><td class="num">0.054</td><td class="num bad">missed</td><td class="num">0</td><td class="num">14.3</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="caption">Exported from coilcv <code>results/edge/</code> to <code>data/edge.json</code>. "Filtered": a detection more than 0.6 mm from the 0.5 s running median is dropped, the same plausibility rule as in the tracker. YOLO26n was rejected for its outliers (up to 100 px). int8 is only 1.2× faster and loses the nozzle at 224 px.</p>
+  <div class="two">
+    <figure>
+      <img src="assets/img/th_yolo_pi_fps_en.png" alt="YOLO11n speed on the Compute Module 4 vs threads and input size" loading="lazy">
+      <figcaption><b>Speed on the module.</b> At 320 px the measured speed is a third of the estimate made from Pi 5 benchmarks. Inference time scales with the input area, so the same model exported at 224 px reaches 12.1 fps on 3 threads, uses 133 MB of RAM and stays below 55 °C.</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/img/th_yolo_pi_runtime_en.png" alt="Real-time run on the Raspberry Pi: lag deviation and speed factor" loading="lazy">
+      <figcaption><b>Real-time run on the module</b> (T02 replayed as a camera stream, 11.6 fps). State DEFECT at 31.8 s, <b>0.5 s after the onset</b> found by the tracker (2.5 revolutions at 300 rpm). The speed factor drops to 0.5 and is back to 1 at 36.4 s. No false defects.</figcaption>
+    </figure>
+  </div>
+  <figure>
+    <img src="assets/img/yolo_pi_screen.png" alt="Pi screen: OK state and DEFECT state with wire and nozzle boxes" loading="lazy">
+    <figcaption><b>The screen of the Pi program</b>: wire and nozzle boxes, lag deviation, layer, state and speed factor. Left: normal winding. Right: the defect, speed ×0.5.</figcaption>
+  </figure>
+  <p><b>Limits.</b> The detector does not replace the tracker: it learns from the tracker's labels and is less accurate (0.018 vs 0.012 mm on synthetic ground truth). No camera or motor driver was connected to the module; the speed factor is logged and is sent to the motor control only when configured (e.g. Klipper <code>M220</code>), and that link is untested.</p>
+</section>
+
 <section id="planner">
   <p class="kicker">Interactive setup planner</p>
   <div class="lab-card">
     <div>
       <span class="pill">interactive</span>
       <h2 style="margin-top:10px">The Coil Winder Lab</h2>
-      <p>An interactive, isometric model of the winding machine and camera. Choose the camera, distance, fps and wire diameter, then wind a layer, inject a stall or open a gap. It shows what the camera would see, what coilcv would measure, and whether the setup reaches the targets.</p>
+      <p>An interactive, isometric model of the winding machine and camera. Choose the camera, distance, fps and wire diameter, then wind a layer or inject a stall. It shows what the camera would see, what coilcv would measure, and whether the setup reaches the targets.</p>
       <p><a class="btn" href="lab/">Open the Lab →</a></p>
     </div>
     <div>
@@ -167,7 +210,8 @@
       <li>wind, inject a stall at 0.86 of the slot, open a gap</li>
       <li>tracker accuracy taken from the real synthetic sweep</li>
       <li>"what the camera sees" at your pixel scale, next to the 10 px target</li>
-      <li>replay of the real recording T02, pipeline levels linked to the code, a short quiz</li>
+      <li>replay of the real recording T02 with the YOLO detector that ran on the Raspberry Pi</li>
+      <li>pipeline levels linked to the code</li>
     </ul>
     </div>
   </div>
@@ -181,6 +225,7 @@
     <li><b>For gaps between turns, magnify ×5.</b> Reach k ≈ 0.02 mm/px (≥ 10 px per wire) with a macro or tele lens. With the same lens that means about 3 cm, which is usually below the minimum focus distance.</li>
     <li><b>Add a profile view.</b> Point the camera tangent to the layer edge, with a matte background plate behind the coil and light at 90°. Only this view shows the turns' silhouette.</li>
     <li><b>Keep ≥ 3 frames per revolution.</b> At 60 fps that allows up to 1200 rpm.</li>
+    <li><b>Close the loop on the machine.</b> Connect a camera to the Raspberry Pi, run the YOLO11n detector at 224 px and pass its speed factor to the motor control.</li>
     <li><b>Investigate the process at 0.86 of the slot in layer 2.</b> Start with the layer-start settings (looseEndRots, dwell at the flange).</li>
   </ol>
 </section>
