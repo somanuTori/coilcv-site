@@ -20,9 +20,9 @@ A hand-drawn, isometric model of *this* machine (spindle, bobbin, nozzle carriag
 
 ```text
 +----------------+-------------------------------------------+------------------+
-| SCENARIOS      |  Fig. 02 - Day-1 phone setup (real)       |  k      0.098    |
+| SCENARIOS      |  Fig. 02 - Lab phone setup (real)         |  k      0.098    |
 |  01 Ideal      |                                           |  px/wire  2.0  ! |
-|  02 Day-1 phone|        [ isometric machine, drag to turn ]|  frames/rev 12 ok|
+|  02 Lab phone  |        [ isometric machine, drag to turn ]|  frames/rev 12 ok|
 |  03 Stall 0.86 |                                           |  min gap 54 um   |
 |  04 Loose wind |                                           |  tracker   ok    |
 |  05 Recommended|                                           |  gap method  X   |
@@ -46,7 +46,7 @@ A hand-drawn, isometric model of *this* machine (spindle, bobbin, nozzle carriag
 | # | scenario | what it shows |
 |---|---|---|
 | 01 | Ideal winding | tight turns, constant lag; everything green |
-| 02 | Day-1 phone setup (real) | iPhone 15 at 15 cm: tracker OK, gap method red (2 px per wire) |
+| 02 | Lab phone setup (real) | iPhone 15 at 15 cm: tracker OK, gap method red (2 px per wire) |
 | 03 | Stall at 0.86 (real defect) | replays the systematic defect; the wire stops, the nozzle moves on, the event lights up |
 | 04 | Loose winding | pitch > d_D, the 3.6–14 % turns-per-layer deficit made visible as gaps |
 | 05 | Recommended setup | profile camera at k ≈ 0.02 mm/px, background plate, 90° light; gap method green |
@@ -70,7 +70,7 @@ A hand-drawn, isometric model of *this* machine (spindle, bobbin, nozzle carriag
 | N_D, σ_S, G_max,min, frames/rev, n_max | eq. (48)–(67), `system_params.evaluate` | ported to `lab/model.js`; parity test against Python (step 4) |
 | tracker error at this px/wire | `outputs/synthetic/tracker_sweep.csv` | interpolated from the real sweep, not simulated in JS |
 | gap detection at this px/wire and gap | `outputs/synthetic/profile_sweep.csv` | nearest grid point of the real sweep |
-| stall replay | `results/day01/D01_T02_15cm_003/track_simplified_*.csv` | downsampled to about 25 fps, about 60 kB of JSON |
+| stall replay | `results/experiments/T02_15cm_003/track_simplified_*.csv` | downsampled to about 25 fps, about 60 kB of JSON |
 | verdict texts | `assess.recommendations()` | the same thresholds and wording, exported as JSON |
 | camera presets | nominal datasheet values (pixel pitch, focal length, video modes) | listed with their source and marked "nominal"; the phone preset is calibrated by our measurements |
 
@@ -138,8 +138,8 @@ Call it an *interactive setup planner* (agreed). It visualises the kinematic mod
 | `system_params.json` | the design scenarios and the k sweep, plus **parity cases** (inputs → Python outputs) | `system_params.py` |
 | `camera_presets.json` | cameras and lenses with nominal values and sources | new table in coilcv |
 | `tracker_sweep.json`, `profile_sweep.json` | the synthetic grids | `outputs/synthetic/` |
-| `day01.json` | summary, defects across videos, process checks | `results/day01/` |
-| `replay_T02.json` | downsampled real track: t, wire mm, nozzle mm, lag deviation mm, layer, event class | `results/day01/D01_T02_15cm_003/` |
+| `experiments.json` | summary, defects across videos, process checks | `results/experiments/` |
+| `replay_T02.json` | downsampled real track: t, wire mm, nozzle mm, lag deviation mm, layer, event class | `results/experiments/T02_15cm_003/` |
 
 It also copies the figures and the hero GIF/MP4 from `docs/figures` and `docs/media`. They are committed in coilcv because they need the raw video, which CI does not have.
 

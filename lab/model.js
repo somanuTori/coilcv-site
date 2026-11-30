@@ -149,7 +149,7 @@ export class Winder {
     if (this.history.length > 1500) this.history.shift();
   }
 
-  // traverse direction of the current layer (+1 = towards larger x). Default -1: the day-1 recordings
+  // traverse direction of the current layer (+1 = towards larger x). Default -1: the lab recordings
   // start at the right flange, so winding layer 2 runs forward, as in the stall at 0.86.
   // lag deviation: laid position minus where it should be (guide minus nominal lag), mm
   dir() { return this.layer % 2 === 0 ? this.p.startDir : -this.p.startDir; }

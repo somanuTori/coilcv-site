@@ -8,8 +8,8 @@ import { Replay } from "./replay.js";
 const $ = (id) => document.getElementById(id);
 const load = (f) => fetch(`../data/${f}.json`).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
 
-const [cams, targets, trSweep, prSweep, meta, pipeline, day01, replayData] = await Promise.all(
-  ["camera_presets", "targets", "tracker_sweep", "profile_sweep", "meta", "pipeline", "day01", "replay_T02"].map(load));
+const [cams, targets, trSweep, prSweep, meta, pipeline, experiments, replayData] = await Promise.all(
+  ["camera_presets", "targets", "tracker_sweep", "profile_sweep", "meta", "pipeline", "experiments", "replay_T02"].map(load));
 
 // ---------------- state ----------------
 const S = {
@@ -19,7 +19,7 @@ const S = {
 };
 const view = new View({ yaw: -0.62, elev: 0.52, scale: 9.5, cx: 450, cy: 285 });
 const winder = new Winder({ rpm: S.rpm, d_wire_mm: S.d_wire_mm });
-const replaySetup = day01.setup.find((r) => r.video_id === replayData.video_id) || {};
+const replaySetup = experiments.setup.find((r) => r.video_id === replayData.video_id) || {};
 const replay = new Replay(replayData, replaySetup);
 let sim = winder;              // what drives the drawing: the model or the real recording
 
@@ -34,7 +34,7 @@ const SCEN = [
   { n: "01", name: "Ideal winding", fig: "Ideal winding, recommended camera",
     set: () => ({ cam_id: "pi_hq", mode_i: 0, lens_i: 1, distance_mm: recommendedDistance("pi_hq", 0, 1), view: "profile", light: "side", plate: true }),
     proc: { pitch_extra: 0 }, auto: [] },
-  { n: "02", name: "Day-1 phone setup (real)", fig: "Day-1 phone setup (real): iPhone 15, 4K 60 fps, 15 cm",
+  { n: "02", name: "Lab phone setup (real)", fig: "Lab phone setup (real): iPhone 15, 4K 60 fps, 15 cm",
     set: () => ({ cam_id: "iphone15", mode_i: 0, lens_i: 0, distance_mm: 150, view: "front", light: "ceiling", plate: false }),
     proc: { pitch_extra: 0 }, auto: [] },
   { n: "03", name: "Stall at 0.86 (real defect)", fig: "Stall at 0.86 of the slot, layer 2: the defect found in all three recordings",
@@ -46,7 +46,7 @@ const SCEN = [
   { n: "05", name: "Recommended setup", fig: "Recommended setup: profile camera at k = 0.02 mm/px, plate, side light",
     set: () => ({ cam_id: "pi_hq", mode_i: 0, lens_i: 1, distance_mm: recommendedDistance("pi_hq", 0, 1), view: "profile", light: "side", plate: true }),
     proc: { pitch_extra: 0 }, auto: [{ layer: 0, pos: 0.5, what: "gap", extra: 0.06 }, { layer: 1, pos: 0.86, what: "stall", dur: 2.0 }] },
-  { n: "06", name: "Replay real recording T02", fig: "Real recording D01_T02_15cm_003: positions measured by coilcv, frame by frame",
+  { n: "06", name: "Replay real recording T02", fig: "Real recording T02_15cm_003: positions measured by coilcv, frame by frame",
     set: () => ({ cam_id: "iphone15", mode_i: 0, lens_i: 1, distance_mm: 150, view: "front", light: "ceiling", plate: false }),
     proc: { pitch_extra: 0 }, auto: [], replay: true },
 ];
@@ -155,7 +155,7 @@ function updateStats() {
     `<tr class="verdict"><td class="q"><b>Channel A</b>: wire tracker (front)</td><td class="v">${tr.validated ? `±${fmt(tr.rmse_mm * 1000, 2)} µm` : p.N_D_px_per_wire >= 1.5 ? `~±${fmt(tr.rmse_mm * 1000, 2)} µm*` : "below 1.5 px"}</td><td>${badge(p.tracker_ok && p.slot_fits, !p.tracker_ok && p.N_D_px_per_wire > 1.5)}</td></tr>`,
     `<tr class="verdict"><td class="q"><b>Channel B</b>: gap method (profile, eq. 44–47)</td><td class="v">${gapOK ? `gaps ≥ ${gm.min_gap_mm} mm` : S.view !== "profile" ? "needs profile view" : `${fmt(p.N_D_px_per_wire, 2)} &lt; ${targets.TARGET_PX_PER_WIRE_GAP} px`}</td><td>${badge(gapOK)}</td></tr>`,
   ].join("");
-  $("src").innerHTML = `Rows (48)–(66): thesis equations, same code as <code>system_params.py</code>. Channel A/B: measured on coilcv's synthetic sweeps (tracker RMSE at this px/wire; gap method at grid ${gm.grid_px ?? "–"} px/wire). For gaps with this lens, move to <b>${fmt(p.distance_for_gap_mm)} mm</b>${lens.min_focus_mm && p.distance_for_gap_mm < lens.min_focus_mm ? " (closer than it can focus: needs a macro lens)" : ""}.${p.tracker_ok ? "" : " *Below the synthetic validation range (2 px/wire); the day-1 recordings at 1.7–2.0 px/wire were still tracked and showed the stall."}`;
+  $("src").innerHTML = `Rows (48)–(66): thesis equations, same code as <code>system_params.py</code>. Channel A/B: measured on coilcv's synthetic sweeps (tracker RMSE at this px/wire; gap method at grid ${gm.grid_px ?? "–"} px/wire). For gaps with this lens, move to <b>${fmt(p.distance_for_gap_mm)} mm</b>${lens.min_focus_mm && p.distance_for_gap_mm < lens.min_focus_mm ? " (closer than it can focus: needs a macro lens)" : ""}.${p.tracker_ok ? "" : " *Below the synthetic validation range (2 px/wire); the lab recordings at 1.7–2.0 px/wire were still tracked and showed the stall."}`;
   $("v-dist").textContent = `${S.distance_mm} mm`;
   $("v-wire").textContent = `${S.d_wire_mm.toFixed(2)} mm`;
   $("v-rpm").textContent = `${S.rpm} rpm`;
@@ -257,7 +257,7 @@ function live() {
     `layer <b>${Math.min(w.layer + 1, w.p.layers)}</b>/${w.p.layers}`,
     `turns this layer <b>${perLayer}</b> (full ${tpl.toFixed(1)} vs ${w.tplNominal.toFixed(1)} tight)`,
     `lag dev <b style="color:${defect ? C.red : C.ink}">${dev >= 0 ? "+" : ""}${dev.toFixed(2)} mm</b>`,
-    defect ? `<span class="ev bad">DISPLACEMENT DEFECT${seen ? (edge ? " · tracker sees it (below validated 2 px, as on day 1)" : " · tracker sees it") : " · too few px per wire to see it"}</span>`
+    defect ? `<span class="ev bad">DISPLACEMENT DEFECT${seen ? (edge ? " · tracker sees it (below validated 2 px, as in the lab recordings)" : " · tracker sees it") : " · too few px per wire to see it"}</span>`
       : lastEvent ? `<span class="ev bad" style="opacity:.55">last defect: layer ${lastEvent.layer}, pos ${lastEvent.pos.toFixed(2)}</span>`
         : `<span class="ev ok">wire follows the guide</span>`,
     w === replay ? `<span class="ev" style="background:${C.blue}">real data</span>` : "",
@@ -289,7 +289,7 @@ function pipelineLive() {
   const b = L.blocks.find((x) => x.channel === pipeSel.ch);
   const p = plan, w = sim, cam = camOf(), mode = cam.modes[S.mode_i];
   const nd = p ? fmt(p.N_D_px_per_wire, 2) : "–";
-  const sys = day01.defects_across_videos.find((r) => r.systematic);
+  const sys = experiments.defects_across_videos.find((r) => r.systematic);
   const now = {
     0: `${mode.label}, ${S.rpm} rpm, wire ${S.d_wire_mm.toFixed(2)} mm, slot ${w.p.slot_mm.toFixed(1)} mm`,
     1: `one pixel covers ${fmt(p?.k_mm_per_px)} × ${fmt(p?.k_mm_per_px)} mm of the scene (see "camera sees")`,
@@ -298,7 +298,7 @@ function pipelineLive() {
     4: `layer ${Math.min(w.layer + 1, w.p.layers)}, lag deviation ${w.dev().toFixed(2)} mm ${Math.abs(w.dev()) > 0.5 ? "→ <b>displacement defect</b>" : "(within ±0.5 mm)"}`,
     5: `f_rev = ${(S.rpm / 60).toFixed(2)} Hz; pitch = d_D = ${nd} px per turn`,
     6: `k ${fmt(p?.k_mm_per_px)} mm/px · N_D ${nd} px · ${fmt(p?.frames_per_rev)} frames/rev`,
-    7: sys ? `day 1: winding layer ${sys.winding_layer_no} at ${sys.pos_norm_mean.toFixed(2)} of the slot in ${sys.n_videos}/3 videos → systematic` : "–",
+    7: sys ? `experiments: winding layer ${sys.winding_layer_no} at ${sys.pos_norm_mean.toFixed(2)} of the slot in ${sys.n_videos}/3 videos → systematic` : "–",
   }[L.level];
   const chName = { A: "Channel A, wire tracker", B: "Channel B, gap method", AB: "both channels" }[b.channel];
   $("pipe-detail").innerHTML = `<p class="kick">Level ${L.level} · ${L.name} · ${chName} · unit: ${L.unit}</p>` +
@@ -310,7 +310,7 @@ function pipelineLive() {
 
 // ---------------- check yourself ----------------
 const QUIZ = [
-  { q: "The day-1 phone setup gives about 1.7–2 px per 0.2 mm wire. What can it measure?",
+  { q: "The lab phone setup gives about 1.7–2 px per 0.2 mm wire. What can it measure?",
     a: ["Gaps between turns with the gap method", "The wire position and stalls (Channel A)", "Nothing useful"], ok: 1,
     why: "The tracker needs about 2 px per wire and found the stall at 0.86 in all three recordings. The gap method needs ≥ 10 px per wire." },
   { q: "You want to measure gaps between turns. What changes most?",

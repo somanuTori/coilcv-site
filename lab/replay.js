@@ -1,4 +1,4 @@
-// replay.js: drive the Lab from the real recording D01_T02_15cm_003 instead of the model.
+// replay.js: drive the Lab from the real recording T02_15cm_003 instead of the model.
 // Same interface as model.Winder, so the drawing, the inset, the strip chart and the readouts work
 // unchanged. Data: data/replay_T02.json (coilcv track, simplified, 20 fps): wire and nozzle
 // positions measured by coilcv frame by frame, lag deviation, layers, anomaly flags.
